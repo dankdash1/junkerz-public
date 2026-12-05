@@ -135,6 +135,21 @@ describe("simple seller quote", () => {
 });
 
 describe("homepage trim handoff", () => {
+  it("renders preloaded years and makes without fetching them in the browser", async () => {
+    render(<HeroQuoteForm initialYears={[2023]} initialMakes={[{ id: 1, name: "Dodge" }]} />);
+    expect(screen.getByRole("option", { name: "2023" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Dodge" })).toBeTruthy();
+    expect(fetch).not.toHaveBeenCalled();
+    await chooseCar();
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("/models?year=2023&make_id=1"));
+  });
+
+  it("fetches only the missing list when the homepage preloads years", async () => {
+    render(<HeroQuoteForm initialYears={[2023]} />);
+    await screen.findByRole("option", { name: "Dodge" });
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("/makes/by-category"));
+  });
+
   it.each(["", "SRT Hellcat"])("carries an optional trim (%s) into the wizard", async (trim) => {
     render(<HeroQuoteForm />);
     await chooseCar();

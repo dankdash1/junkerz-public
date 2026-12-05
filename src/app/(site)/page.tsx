@@ -10,9 +10,9 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SITE, TESTIMONIALS, CITIES, PICKUPS_LIVE } from "@/lib/site";
+import { API_DIRECT } from "@/lib/api-base";
 
 const mono = "font-[family-name:var(--font-geist-mono)]";
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "https://api.dankdash.ai";
 
 export const metadata: Metadata = {
   title: "Cash for Junk Cars in Dallas–Fort Worth | Junkerz",
@@ -77,7 +77,7 @@ const FAQ: [string, string][] = [
 
 async function getContent(): Promise<HomeContent> {
   try {
-    const res = await fetch(`${API_BASE}/api/public/junkerz/homepage`, {
+    const res = await fetch(`${API_DIRECT}/api/public/junkerz/homepage`, {
       next: { revalidate: 60 },
     });
     if (!res.ok) return DEFAULTS;
@@ -95,8 +95,26 @@ async function getContent(): Promise<HomeContent> {
   }
 }
 
+async function getVehicleOptions<T>(path: string, key: "years" | "makes"): Promise<T[] | undefined> {
+  try {
+    const res = await fetch(`${API_DIRECT}/api/junkerz/vehicles/${path}`, {
+      next: { revalidate: 3600 },
+      signal: AbortSignal.timeout(1000),
+    });
+    if (!res.ok) return undefined;
+    const data = await res.json();
+    return Array.isArray(data?.[key]) && data[key].length > 0 ? data[key] : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export default async function Landing() {
-  const c = await getContent();
+  const [c, years, makes] = await Promise.all([
+    getContent(),
+    getVehicleOptions<number>("years", "years"),
+    getVehicleOptions<{ id: number; name: string }>("makes/by-category", "makes"),
+  ]);
   const telHref = `tel:+1${c.phone.replace(/\D/g, "")}`;
 
   const jsonLd = {
@@ -155,7 +173,7 @@ export default async function Landing() {
 
           {/* the quote engine */}
           <div className="mt-7">
-            <HeroQuoteForm />
+            <HeroQuoteForm initialYears={years} initialMakes={makes} />
           </div>
 
           {/* and the promise underneath it */}
