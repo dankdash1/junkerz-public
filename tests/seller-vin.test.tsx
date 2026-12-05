@@ -16,7 +16,8 @@ it('uses the restricted VIN endpoint to load and save existing title details wit
  expect(screen.getByLabelText('Address on the title')).toHaveProperty('value','1 Main St');
  expect(screen.getByLabelText('State the title was issued in')).toHaveProperty('value','TX');
  fireEvent.change(vin,{target:{value:'1fahp35n09w123456'}});
- fireEvent.click(screen.getByRole('button',{name:'Save'}));
+ expect(screen.getByTestId('vin-check-note').textContent).toMatch(/double-check/);
+ fireEvent.click(screen.getByRole('button',{name:'Save anyway',exact:true}));
  await screen.findByText('Got it — thanks');
  expect(fetchMock.mock.calls.map(([url])=>url)).toEqual(['/api/public/junkerz/seller/vin-update/restricted-vin-token','/api/public/junkerz/seller/vin-update/restricted-vin-token']);
  expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({vin:'1FAHP35N09W123456',last_owner_name:'Owner Name',last_owner_address:'1 Main St',title_state:'TX'});
