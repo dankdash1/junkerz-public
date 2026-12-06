@@ -43,10 +43,12 @@ export const ES: Copy = {
 export default function HeroQuoteForm({
   copy = EN,
   lang,
-}: { copy?: Copy; lang?: "es" }) {
+  initialYears,
+  initialMakes,
+}: { copy?: Copy; lang?: "es"; initialYears?: number[]; initialMakes?: Opt[] }) {
   const router = useRouter();
-  const [years, setYears] = useState<number[]>([]);
-  const [makes, setMakes] = useState<Opt[]>([]);
+  const [years, setYears] = useState<number[]>(initialYears ?? []);
+  const [makes, setMakes] = useState<Opt[]>(initialMakes ?? []);
   const [models, setModels] = useState<Opt[]>([]);
 
   const [year, setYear] = useState<string>("");
@@ -56,15 +58,19 @@ export default function HeroQuoteForm({
   const [going, setGoing] = useState(false);
 
   useEffect(() => {
-    fetch(`${API_BASE}/api/junkerz/vehicles/years`)
-      .then((r) => r.json())
-      .then((j) => setYears(j.years || []))
-      .catch(() => setYears([]));
-    fetch(`${API_BASE}/api/junkerz/vehicles/makes/by-category`)
-      .then((r) => r.json())
-      .then((j) => setMakes(j.makes || []))
-      .catch(() => setMakes([]));
-  }, []);
+    if (!initialYears?.length) {
+      fetch(`${API_BASE}/api/junkerz/vehicles/years`)
+        .then((r) => r.json())
+        .then((j) => setYears(j.years || []))
+        .catch(() => setYears([]));
+    }
+    if (!initialMakes?.length) {
+      fetch(`${API_BASE}/api/junkerz/vehicles/makes/by-category`)
+        .then((r) => r.json())
+        .then((j) => setMakes(j.makes || []))
+        .catch(() => setMakes([]));
+    }
+  }, [initialYears, initialMakes]);
 
   useEffect(() => {
     if (!year || !make) { setModels([]); setModel(null); return; }
