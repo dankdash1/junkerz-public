@@ -96,7 +96,7 @@ test('driver page: a bad or expired link is shown plainly',async()=>{
   driverApi.vin.mockRejectedValue(new Error('This pickup link is unavailable or has expired. Ask the buyer for a new link.'));
   await userEvent.type(screen.getByLabelText('Type the VIN'),GOOD);
   await userEvent.click(screen.getByRole('button',{name:'Save VIN'}));
-  expect((await screen.findByRole('alert')).textContent).toMatch(/unavailable or has expired/);
+  expect(await screen.findByText('This pickup link is unavailable or has expired. Ask the buyer for a new link.')).toHaveProperty('role','alert');
 });
 
 const buyerDetail={match_id:42,match_status:'won',purchase_status:'arrived',po_status:'arrived',bid_cents:70000,offer_cents:33000,contact_name:'Test Seller',vin:null,signatures:[],photos:[],completion:{buyer_completed_at:null},agreement:{...sellerAgreement,vin:null}};
