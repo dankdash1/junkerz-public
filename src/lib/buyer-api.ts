@@ -1,3 +1,4 @@
+import { wonCarLoginPath } from "@/lib/won-car-login";
 import { API_BASE, API_DIRECT } from "@/lib/api-base";
 const BASE = API_BASE;
 
@@ -19,6 +20,8 @@ async function _fetch(path: string, init: RequestInit = {}) {
       window.localStorage.removeItem("buyer_token");
       // Avoid redirect loops on the login page itself
       if (!window.location.pathname.endsWith("/buyers/login")) {
+        const won = wonCarLoginPath(window.location.pathname);
+        if (won) { window.location.href = won; return r; }
         const requestId = window.location.pathname === "/buyers/parts-requests"
           && new URLSearchParams(window.location.search).get("request");
         window.location.href = requestId ? `/buyers/login?request=${encodeURIComponent(requestId)}` : "/buyers/login";

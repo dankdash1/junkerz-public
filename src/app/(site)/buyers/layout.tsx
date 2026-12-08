@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
+import { wonCarLoginPath } from "@/lib/won-car-login";
 import Link from "next/link";
 import { BuyerLangProvider, useBuyerLang } from "@/lib/buyer-lang";
 import LangSwitch from "@/components/buyers/LangSwitch";
@@ -22,6 +23,8 @@ export default function BuyersLayout({
     const t = window.localStorage.getItem("buyer_token");
     const isPublic = PUBLIC_PATHS.includes(pathname);
     if (!t && !isPublic) {
+      const won = wonCarLoginPath(pathname);
+      if (won) { router.replace(won); return; }
       const id = pathname === "/buyers/parts-requests" && new URLSearchParams(window.location.search).get("request");
       router.replace(id ? `/buyers/login?request=${encodeURIComponent(id)}` : pathname === "/buyers/parts-requests" ? "/buyers/login?inbox=1" : "/buyers/login");
       return;

@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { buyerApi } from "@/lib/buyer-api";
 import { shrinkPhoto } from "@/lib/shrink-photo";
+import { postPickupEngagement, usePickupEngagement } from "@/lib/pickup-engagement";
 import PickupShare from "@/components/junkerz/PickupShare";
 import PrivatePhoto from "@/components/junkerz/PrivatePhoto";
 import PaymentRecovery from "@/components/junkerz/PaymentRecovery";
@@ -44,6 +45,7 @@ type Detail = {
   eta_at: string | null;
   purchase_status: string | null;
   completed_at: string | null;
+  pickup_engagement_enabled?: boolean;
   pickup_order_id: number | null;
   po_status: string | null;
   photos: Array<{
@@ -127,6 +129,10 @@ export default function BuyerPickupDetail() {
   }, [matchId]);
 
   useEffect(() => { void load(); }, [load]);
+
+  const record = useCallback((id: number, event: "viewed" | "call_tapped") =>
+    postPickupEngagement(`/api/buyers/pickup/${matchId}/engagement`, window.localStorage.getItem("buyer_token"), id, event), [matchId]);
+  const engagement = usePickupEngagement(!loading && !err && d?.match_id === matchId && d.pickup_engagement_enabled ? d.pickup_order_id : null, record);
 
   if (loading) return <main className="p-12 text-center">Loading…</main>;
   if (err || !d) {
@@ -232,7 +238,7 @@ export default function BuyerPickupDetail() {
         <button onClick={() => router.push("/buyers/won-cars")}
                 className="text-brand-700 text-sm">← Won cars</button>
         <a className="ml-4 text-brand-700 text-sm underline" href={`/buyers/parts-requests?match=${d.match_id}`}>Parts requests for this car</a>
-        <h1 className="text-2xl font-bold mt-1">{vehicleStr || "Won car"}</h1>
+        <h1 ref={engagement.heading} className="text-2xl font-bold mt-1">{vehicleStr || "Won car"}</h1>
         <p className="text-xs text-slate-500 mt-1 font-mono">VIN {d.vin || "—"}{d.license_plate ? ` · Plate ${d.license_plate}${d.license_plate_state ? ` (${d.license_plate_state})` : ""}` : ""} · match #{d.match_id}</p>
       </header>
 
@@ -295,7 +301,7 @@ export default function BuyerPickupDetail() {
             <div className="text-xs text-slate-500">Seller contact</div>
             <div>{d.contact_name || "—"}</div>
             {d.contact_phone && (
-              <a href={`tel:${d.contact_phone}`} className="text-brand-700 underline text-sm">
+              <a onClick={engagement.callTapped} href={`tel:${d.contact_phone}`} className="text-brand-700 underline text-sm">
                 {d.contact_phone}
               </a>
             )}

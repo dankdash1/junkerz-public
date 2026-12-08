@@ -1,6 +1,7 @@
 "use client";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {Camera,Check,ChevronRight,Clock,MapPin,Phone,ShieldCheck,Truck} from "lucide-react";
+import { postPickupEngagement, usePickupEngagement } from "@/lib/pickup-engagement";
 import PrivatePhoto from "@/components/junkerz/PrivatePhoto";
 import SignaturePad from "@/components/junkerz/SignaturePad";
 import SellerAgreement, {agreementReady} from "@/components/junkerz/SellerAgreement";
@@ -23,9 +24,19 @@ function Step({number,title,children}:{number:string;title:string;children:React
 
 export default function PickupMobile(){
   const [token,setToken]=useState<string|null>(null);
+  useEffect(() => {
+    const readToken = () => setToken(new URLSearchParams(window.location.hash.slice(1)).get("token") || "");
+    readToken();
+    window.addEventListener("hashchange", readToken);
+    return () => window.removeEventListener("hashchange", readToken);
+  }, []);
+  return <PickupForm key={token} token={token}/>;
+}
+
+function PickupForm({token}: {token:string|null}) {
   const [detail,setDetail]=useState<PickupAccessDetail|null>(null);
-  const [loading,setLoading]=useState(true);
-  const [error,setError]=useState('');
+  const [loading,setLoading]=useState(token !== '');
+  const [error,setError]=useState(token === '' ? 'Open the complete pickup link from your assignment email. Ask the buyer to forward it again if the link is incomplete.' : '');
   const [notice,setNotice]=useState('');
   const [busy,setBusy]=useState<string|null>(null);
   const [driver,setDriver]=useState('');
@@ -37,10 +48,10 @@ export default function PickupMobile(){
   const [collected,setCollected]=useState(false);
   const api=useMemo(()=>token?createPickupAccessApi(token):null,[token]);
 
-  useEffect(()=>{
-    const value=new URLSearchParams(window.location.hash.slice(1)).get('token');
-    if(value){setToken(value);}else{setError('Open the complete pickup link from your assignment email. Ask the buyer to forward it again if the link is incomplete.');setLoading(false);}
-  },[]);
+  const record = useCallback((id: number, event: "viewed" | "call_tapped") =>
+    postPickupEngagement("/api/pickup-access/engagement", token, id, event), [token]);
+  const engagement = usePickupEngagement(!loading && detail?.pickup_engagement_enabled ? detail.pickup_order_id : null, record);
+
   const refresh=useCallback(async()=>{
     if(!api)return;
     const next=await api.detail();setDetail(next);
@@ -78,12 +89,12 @@ export default function PickupMobile(){
       <header className="flex items-center justify-between border-b border-slate-200 py-5"><span className="text-xl font-black tracking-tighter">JUNKERZ<span className="text-brand-600">.</span></span><span className="font-mono text-xs uppercase tracking-widest text-slate-500">Pickup {detail.pickup_order_id}</span></header>
       <div className="py-7">
         <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold ${completed?'bg-emerald-100 text-emerald-900':'bg-slate-950 text-white'}`}>{completed?<Check size={14}/>:<Truck size={14}/>} {completed?'Pickup completed':enRoute?'On the way':arrived?'Arrived':detail.status.replace(/_/g,' ')}</span>
-        <h1 className="mt-4 text-4xl font-semibold leading-tight tracking-tight">{vehicle}</h1>
+        <h1 ref={engagement.heading} className="mt-4 text-4xl font-semibold leading-tight tracking-tight">{vehicle}</h1>
         <p className="mt-2 font-mono text-xs text-slate-500">VIN {detail.vehicle.vin || 'Not recorded'}{detail.vehicle.license_plate && ` · Plate ${detail.vehicle.license_plate}${detail.vehicle.license_plate_state?` (${detail.vehicle.license_plate_state})`:''}`}</p>
       </div>
       <section className="mb-6 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
         <div className="flex gap-3 border-b border-slate-100 p-5"><Clock size={20} className="mt-0.5 shrink-0 text-brand-600"/><div><p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Scheduled pickup</p><p className="mt-1 font-semibold">{detail.scheduled_for ? (/^\d{4}-\d{2}-\d{2}$/.test(detail.scheduled_for) ? new Date(`${detail.scheduled_for}T12:00:00`).toLocaleDateString(undefined,{dateStyle:'full'}) : dateTime(detail.scheduled_for)) : detail.slot || 'Contact the buyer for the pickup time'}</p>{detail.scheduled_for && detail.slot && <p className="mt-1 text-sm text-slate-600">{detail.slot}</p>}{enRoute && detail.eta_at && <p className="mt-2 text-sm">Arrival ETA: {dateTime(detail.eta_at)}</p>}</div></div>
-        <div className="flex gap-3 p-5"><MapPin size={20} className="mt-0.5 shrink-0 text-brand-600"/><div><p className="font-semibold">{detail.pickup_address || 'Contact the buyer for the address'}</p><p className="mt-1 text-sm text-slate-500">{detail.seller.name || 'Seller'}</p>{detail.seller.phone && <a className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-semibold" href={`tel:${detail.seller.phone}`} referrerPolicy="no-referrer"><Phone size={15}/>Call seller</a>}</div></div>
+        <div className="flex gap-3 p-5"><MapPin size={20} className="mt-0.5 shrink-0 text-brand-600"/><div><p className="font-semibold">{detail.pickup_address || 'Contact the buyer for the address'}</p><p className="mt-1 text-sm text-slate-500">{detail.seller.name || 'Seller'}</p>{detail.seller.phone && <a className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-semibold" onClick={engagement.callTapped} href={`tel:${detail.seller.phone}`} referrerPolicy="no-referrer"><Phone size={15}/>Call seller</a>}</div></div>
         {detail.offer_cents!=null && <div className="flex items-center justify-between bg-slate-50 px-5 py-4"><span className="text-sm text-slate-500">Seller payout</span><span className="text-xl font-semibold">${(detail.offer_cents/100).toFixed(2)}</span></div>}
       </section>
       {error && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</p>}

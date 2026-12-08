@@ -2,6 +2,7 @@ import { API_BASE, API_DIRECT } from "@/lib/api-base";
 import type { SellerAgreementData } from "@/components/junkerz/SellerAgreement";
 const BASE = API_BASE;
 export type PickupAccessDetail = {
+  pickup_engagement_enabled?: boolean;
   pickup_order_id: number; status: string;
   vehicle: {year: number|null;make:string|null;model:string|null;vin:string|null;license_plate?:string|null;license_plate_state?:string|null;condition:string|null};
   seller: {name:string|null;phone:string|null;email:string|null};
