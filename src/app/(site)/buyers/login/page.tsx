@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { buyerLandingPath } from "@/lib/buyer-return-path";
 import { buyerApi } from "@/lib/buyer-api";
 import { useBuyerLang } from "@/lib/buyer-lang";
 import { buyerText, serverWords } from "@/components/buyers/buyerText";
@@ -28,9 +29,7 @@ export default function BuyerLogin() {
       const r = await buyerApi.login(email, pw);
       if (!r.token) throw new Error("login_failed");
       window.localStorage.setItem("buyer_token", r.token);
-      const query = new URLSearchParams(window.location.search);
-      const requestId = query.get("request");
-      router.replace(requestId ? `/buyers/parts-requests?request=${encodeURIComponent(requestId)}` : query.get("inbox") === "1" ? "/buyers/parts-requests" : "/buyers/dashboard");
+      router.replace(buyerLandingPath(window.location.search));
     } catch (e: unknown) {
       setErr((e as Error)?.message || "login_failed");
     } finally {
