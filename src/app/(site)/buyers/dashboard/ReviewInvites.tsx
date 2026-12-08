@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { buyerApi, type ReviewInvite, type ReviewResponse } from "@/lib/buyer-api";
 import type { Lang } from "@/lib/buyer-lang";
 
 const copy = {
   en: {
-    heading: "Private vehicle invitations", loadFailed: "Couldn’t load your vehicle invitations.",
+    all: "All invitations", unavailable: "This invitation is unavailable for this account.", heading: "Private vehicle invitations", loadFailed: "Couldn’t load your vehicle invitations.",
     vehicle: "Vehicle under review", deadline: "Respond by", details: "Vehicle details",
     mileage: "Mileage", condition: "Condition", title: "Title", possession: "Title in hand",
     runs: "Runs", starts: "Starts", catalytic: "Catalytic converter", yes: "Yes", no: "No", unknown: "Unknown",
@@ -23,7 +23,7 @@ const copy = {
     saveFailed: "Couldn’t save your response. Try again.",
   },
   es: {
-    heading: "Invitaciones privadas de vehículos", loadFailed: "No se pudieron cargar tus invitaciones.",
+    all: "Todas las invitaciones", unavailable: "Esta invitación no está disponible para esta cuenta.", heading: "Invitaciones privadas de vehículos", loadFailed: "No se pudieron cargar tus invitaciones.",
     vehicle: "Vehículo en revisión", deadline: "Responde antes de", details: "Datos del vehículo",
     mileage: "Millaje", condition: "Condición", title: "Título", possession: "Título en mano",
     runs: "Funciona", starts: "Arranca", catalytic: "Convertidor catalítico", yes: "Sí", no: "No", unknown: "Desconocido",
@@ -81,13 +81,41 @@ function ReviewPhoto({ inviteId, photoId, index, lang }: {
   );
 }
 
-function InviteCard({ invitation, lang }: { invitation: ReviewInvite; lang: Lang }) {
+function InviteCard({ invitation, lang, targeted, tracking }: { invitation: ReviewInvite; lang: Lang; targeted: boolean; tracking: boolean }) {
   const t = copy[lang];
   const [invite, setInvite] = useState(invitation);
   const [showPhotos, setShowPhotos] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<"amountError" | "timeError" | "stale" | "ineligible" | "saveFailed" | null>(null);
   const { vehicle, invite_id: inviteId } = invite;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const reported = useRef(false);
+  const reportView = useCallback(() => {
+    if (!tracking || reported.current || document.visibilityState !== "visible") return;
+    reported.current = true;
+    void buyerApi.markReviewViewed(inviteId).catch(() => { reported.current = false; });
+  }, [inviteId, tracking]);
+
+  useEffect(() => {
+    if (!tracking || !targeted || !heading.current || !("IntersectionObserver" in window)) return;
+    const title = heading.current;
+    title.scrollIntoView({ block: "nearest" });
+    let inView = false;
+    const check = () => { if (inView) reportView(); };
+    const observer = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      check();
+    });
+    observer.observe(title);
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("online", check);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("online", check);
+    };
+  }, [reportView, targeted, tracking]);
+
   const name = [vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(" ") || t.vehicle;
   const city = [vehicle.offer_city, vehicle.offer_state].filter(Boolean).join(", ");
   const boolean = (value: boolean | null) => value === null ? null : value ? t.yes : t.no;
@@ -143,10 +171,12 @@ function InviteCard({ invitation, lang }: { invitation: ReviewInvite; lang: Lang
   const expired = Date.parse(invite.expires_at) <= Date.now();
   const inputClass = "block w-full min-h-11 mt-1 py-2 px-2 rounded border border-slate-400 bg-white font-normal";
   return (
-    <article className="border border-slate-200 bg-white rounded-lg p-4 sm:p-5">
+    <article onClick={tracking ? reportView : undefined} onInput={tracking ? reportView : undefined} className="border border-slate-200 bg-white rounded-lg p-4 sm:p-5">
       <div className="flex flex-wrap justify-between gap-x-5 gap-y-2">
         <div>
-          <h3 className="text-lg font-bold">{name}</h3>
+          <h3 ref={heading} className="text-lg font-bold">{targeted || !tracking ? name : (
+            <a className="underline" href={`/buyers/dashboard?invite=${inviteId}`}>{name}</a>
+          )}</h3>
           {city && <p className="text-sm text-slate-600">{city}</p>}
         </div>
         <p className="text-sm font-medium text-slate-700">{t.deadline} <time dateTime={invite.expires_at}>{formatTime(invite.expires_at, lang)}</time></p>
@@ -200,13 +230,13 @@ function InviteCard({ invitation, lang }: { invitation: ReviewInvite; lang: Lang
   );
 }
 
-export default function ReviewInvites({ lang }: { lang: Lang }) {
-  const [invites, setInvites] = useState<ReviewInvite[]>([]);
+export default function ReviewInvites({ lang, target }: { lang: Lang; target?: string | string[] }) {
+  const [result, setResult] = useState<{ invites: ReviewInvite[]; track_views?: boolean } | null>(null);
   const [error, setError] = useState(false);
   useEffect(() => {
     let mounted = true;
-    buyerApi.reviewRounds().then(({ invites }) => {
-      if (mounted) setInvites(invites);
+    buyerApi.reviewRounds().then((data) => {
+      if (mounted) setResult(data);
     }).catch((err: Error) => {
       if (mounted && err.message !== "HTTP 404") setError(true);
     });
@@ -215,11 +245,16 @@ export default function ReviewInvites({ lang }: { lang: Lang }) {
 
   const t = copy[lang];
   if (error) return <p role="alert" className="text-sm text-red-700 mb-4">{t.loadFailed}</p>;
-  if (!invites.length) return null;
+  if (!result) return null;
+  const { invites, track_views: tracking = false } = result;
+  if (!invites.length && target === undefined) return null;
+  const selected = target === undefined ? invites : invites.filter(invite => String(invite.invite_id) === target);
   return (
     <section aria-labelledby="private-vehicle-invitations" className="mb-8">
       <h2 id="private-vehicle-invitations" className="text-lg font-bold mb-3">{t.heading}</h2>
-      <div className="space-y-3">{invites.map((invite) => <InviteCard key={invite.invite_id} invitation={invite} lang={lang} />)}</div>
+      {target !== undefined && <a className="mb-3 inline-block underline" href="/buyers/dashboard">{t.all}</a>}
+      {!selected.length && <p role="status">{t.unavailable}</p>}
+      <div className="space-y-3">{selected.map((invite) => <InviteCard key={invite.invite_id} invitation={invite} lang={lang} targeted={target !== undefined} tracking={tracking} />)}</div>
     </section>
   );
 }

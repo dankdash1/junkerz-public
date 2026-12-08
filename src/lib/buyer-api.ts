@@ -1,3 +1,4 @@
+import { buyerLoginPath } from "@/lib/buyer-return-path";
 import { API_BASE, API_DIRECT } from "@/lib/api-base";
 const BASE = API_BASE;
 
@@ -19,9 +20,7 @@ async function _fetch(path: string, init: RequestInit = {}) {
       window.localStorage.removeItem("buyer_token");
       // Avoid redirect loops on the login page itself
       if (!window.location.pathname.endsWith("/buyers/login")) {
-        const requestId = window.location.pathname === "/buyers/parts-requests"
-          && new URLSearchParams(window.location.search).get("request");
-        window.location.href = requestId ? `/buyers/login?request=${encodeURIComponent(requestId)}` : "/buyers/login";
+        window.location.href = buyerLoginPath(window.location.pathname, window.location.search);
       }
     }
   }
@@ -205,7 +204,11 @@ export const buyerApi = {
   wonCars: (status?: string) =>
     _fetch(`/api/buyers/won-cars${status ? `?status=${status}` : ""}`).then(_json),
   reviewRounds: () =>
-    _fetch("/api/buyers/review-rounds", { cache: "no-store" }).then(_json) as Promise<{ invites: ReviewInvite[] }>,
+    _fetch("/api/buyers/review-rounds", { cache: "no-store" }).then(_json) as Promise<{ invites: ReviewInvite[]; track_views?: boolean }>,
+  markReviewViewed: async (inviteId: number) => {
+    const r = await _fetch(`/api/buyers/review-rounds/${inviteId}/viewed`, { method: "POST", cache: "no-store" });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  },
   respondToReview: (inviteId: number, body: ReviewResponse) =>
     _fetch(`/api/buyers/review-rounds/${inviteId}/response`, {
       method: "POST", body: JSON.stringify(body), cache: "no-store",
