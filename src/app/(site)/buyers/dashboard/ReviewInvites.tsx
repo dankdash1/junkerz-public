@@ -1,5 +1,6 @@
 "use client";
 
+import { inviteTrackingEnabled } from "@/lib/buyer-return-path";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { buyerApi, type ReviewInvite, type ReviewResponse } from "@/lib/buyer-api";
 import type { Lang } from "@/lib/buyer-lang";
@@ -230,7 +231,7 @@ function InviteCard({ invitation, lang, targeted, tracking }: { invitation: Revi
   );
 }
 
-export default function ReviewInvites({ lang, target }: { lang: Lang; target?: string | string[] }) {
+export default function ReviewInvites({ lang, target: requestedTarget }: { lang: Lang; target?: string | string[] }) {
   const [result, setResult] = useState<{ invites: ReviewInvite[]; track_views?: boolean } | null>(null);
   const [error, setError] = useState(false);
   useEffect(() => {
@@ -246,7 +247,9 @@ export default function ReviewInvites({ lang, target }: { lang: Lang; target?: s
   const t = copy[lang];
   if (error) return <p role="alert" className="text-sm text-red-700 mb-4">{t.loadFailed}</p>;
   if (!result) return null;
-  const { invites, track_views: tracking = false } = result;
+  const { invites } = result;
+  const tracking = inviteTrackingEnabled() && result.track_views === true;
+  const target = tracking ? requestedTarget : undefined;
   if (!invites.length && target === undefined) return null;
   const selected = target === undefined ? invites : invites.filter(invite => String(invite.invite_id) === target);
   return (

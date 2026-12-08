@@ -20,7 +20,7 @@ async function _fetch(path: string, init: RequestInit = {}) {
       window.localStorage.removeItem("buyer_token");
       // Avoid redirect loops on the login page itself
       if (!window.location.pathname.endsWith("/buyers/login")) {
-        window.location.href = buyerLoginPath(window.location.pathname, window.location.search);
+        window.location.href = buyerLoginPath(window.location.pathname, window.location.search, true);
       }
     }
   }

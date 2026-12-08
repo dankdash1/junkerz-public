@@ -18,6 +18,7 @@ const load = (enabled: boolean) => vi.mocked(buyerApi.reviewRounds).mockResolved
 });
 
 beforeEach(() => {
+  vi.stubEnv("NEXT_PUBLIC_JUNKERZ_BUYER_VIEW_TRACKING", "1");
   vi.clearAllMocks();
   load(true);
   vi.mocked(buyerApi.markReviewViewed).mockResolvedValue();
@@ -30,7 +31,7 @@ beforeEach(() => {
   });
   HTMLElement.prototype.scrollIntoView = vi.fn();
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => { vi.unstubAllEnvs(); cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 test("opens only the signed-in buyer's selected car when its heading is visible in the foreground", async () => {
   render(<ReviewInvites target="2" lang="en" />);
@@ -77,4 +78,22 @@ test("login preserves only an allowed invite destination and existing inbox dest
   expect(buyerLandingPath("?invite=https://elsewhere.test")).toBe("/buyers/dashboard");
   expect(buyerLoginPath("/buyers/parts-requests", "?request=a")).toBe("/buyers/login?request=a");
   expect(buyerLandingPath("?inbox=1")).toBe("/buyers/parts-requests");
+});
+
+test.each([["", true], ["true", true], ["1", false]])("tracking switches %s / %s preserve the complete dashboard", async (build, api) => {
+  vi.stubEnv("NEXT_PUBLIC_JUNKERZ_BUYER_VIEW_TRACKING", String(build));
+  load(Boolean(api));
+  render(<ReviewInvites lang="en" target="2"/>);
+  await screen.findByText("Honda");
+  expect(screen.getByText("Toyota")).toBeTruthy();
+  expect(screen.queryByText("All invitations")).toBeNull();
+  expect(buyerApi.markReviewViewed).not.toHaveBeenCalled();
+});
+test("OFF preserves original signed-out and expired-session destinations", () => {
+  vi.stubEnv("NEXT_PUBLIC_JUNKERZ_BUYER_VIEW_TRACKING", "");
+  expect(buyerLoginPath("/buyers/dashboard", "?invite=2")).toBe("/buyers/login");
+  expect(buyerLandingPath("?invite=2")).toBe("/buyers/dashboard");
+  expect(buyerLoginPath("/buyers/parts-requests", "")).toBe("/buyers/login?inbox=1");
+  expect(buyerLoginPath("/buyers/parts-requests", "", true)).toBe("/buyers/login");
+  expect(buyerLoginPath("/buyers/parts-requests", "?request=3", true)).toBe("/buyers/login?request=3");
 });
