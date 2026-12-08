@@ -1,6 +1,6 @@
 import React from 'react';
 import { afterEach,beforeEach,expect,test,vi } from 'vitest';
-import {cleanup,render,screen,waitFor} from '@testing-library/react';
+import {act,cleanup,render,screen,waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import PickupMobile from '@/components/junkerz/PickupMobile';
 import {sellerAgreement} from './fixtures/seller-agreement';
@@ -163,4 +163,16 @@ test('older backend without travel fields keeps signed pickups treated as arrive
  api.detail.mockResolvedValue({...detail,status:'signed',seller_signature:{signer_name:'Seller',signed_at:'2026-09-13T12:00:00Z'}});
  render(<PickupMobile/>);await screen.findByText('2010 Honda Civic');
  expect(screen.getByText('Arrival recorded')).toBeTruthy();
+});
+
+test('changing a URL fragment preserves the current pickup and in-progress driver name', async () => {
+ render(<PickupMobile/>);
+ await screen.findByText('2010 Honda Civic');
+ await userEvent.type(screen.getByLabelText('Your name'),'Test Driver');
+ act(() => {
+   window.history.replaceState({},'', '/pickup#token=other');
+   window.dispatchEvent(new HashChangeEvent('hashchange'));
+ });
+ expect(screen.getByLabelText('Your name')).toHaveProperty('value','Test Driver');
+ expect(api.detail).toHaveBeenCalledTimes(1);
 });

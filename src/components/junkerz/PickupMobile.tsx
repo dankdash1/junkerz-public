@@ -24,19 +24,9 @@ function Step({number,title,children}:{number:string;title:string;children:React
 
 export default function PickupMobile(){
   const [token,setToken]=useState<string|null>(null);
-  useEffect(() => {
-    const readToken = () => setToken(new URLSearchParams(window.location.hash.slice(1)).get("token") || "");
-    readToken();
-    window.addEventListener("hashchange", readToken);
-    return () => window.removeEventListener("hashchange", readToken);
-  }, []);
-  return <PickupForm key={token} token={token}/>;
-}
-
-function PickupForm({token}: {token:string|null}) {
   const [detail,setDetail]=useState<PickupAccessDetail|null>(null);
-  const [loading,setLoading]=useState(token !== '');
-  const [error,setError]=useState(token === '' ? 'Open the complete pickup link from your assignment email. Ask the buyer to forward it again if the link is incomplete.' : '');
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState('');
   const [notice,setNotice]=useState('');
   const [busy,setBusy]=useState<string|null>(null);
   const [driver,setDriver]=useState('');
@@ -52,6 +42,10 @@ function PickupForm({token}: {token:string|null}) {
     postPickupEngagement("/api/pickup-access/engagement", token, id, event), [token]);
   const engagement = usePickupEngagement(!loading && detail?.pickup_engagement_enabled ? detail.pickup_order_id : null, record);
 
+  useEffect(()=>{
+    const value=new URLSearchParams(window.location.hash.slice(1)).get('token');
+    if(value){setToken(value);}else{setError('Open the complete pickup link from your assignment email. Ask the buyer to forward it again if the link is incomplete.');setLoading(false);}
+  },[]);
   const refresh=useCallback(async()=>{
     if(!api)return;
     const next=await api.detail();setDetail(next);

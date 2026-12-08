@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { pickupEngagementEnabled } from "./won-car-login";
 import { API_BASE } from "./api-base";
 
 type PickupEvent = "viewed" | "call_tapped";
@@ -14,7 +15,7 @@ export async function postPickupEngagement(path: string, token: string | null, p
 }
 
 export function usePickupEngagement(pickupId: number | null, record: (id: number, event: PickupEvent) => Promise<void>) {
-  const topLevel = typeof window !== "undefined" && window.top === window.self;
+  const topLevel = pickupEngagementEnabled() && typeof window !== "undefined" && window.top === window.self;
   const heading = useRef<HTMLHeadingElement>(null);
   const recorded = useRef(new Set<number>());
   useEffect(() => {

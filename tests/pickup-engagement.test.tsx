@@ -1,10 +1,11 @@
 import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { postPickupEngagement, usePickupEngagement } from "@/lib/pickup-engagement";
-import { wonCarLoginPath } from "@/lib/won-car-login";
+import { wonCarLandingPath, wonCarLoginPath } from "@/lib/won-car-login";
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+beforeEach(() => { vi.stubEnv("NEXT_PUBLIC_JUNKERZ_PICKUP_ENGAGEMENT", "1"); });
+afterEach(() => { vi.unstubAllEnvs(); cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 test("record only a foreground, in-view pickup, retry failed observation and deduplicate refreshes", async () => {
   let visibility = "hidden";
@@ -58,4 +59,10 @@ test("a dial tap uses only the authorized pickup identity and survives native na
 test("carry only a specific won-car detail through sign-in", () => {
   expect(wonCarLoginPath("/buyers/won-cars/42")).toBe("/buyers/login?won=42");
   for (const path of ["/buyers/won-cars", "/buyers/won-cars/0", "/buyers/won-cars/42/other"]) expect(wonCarLoginPath(path)).toBeNull();
+});
+
+test.each(["", "true", "0"])("disabled build %s keeps original buyer login destinations", value => {
+  vi.stubEnv("NEXT_PUBLIC_JUNKERZ_PICKUP_ENGAGEMENT", value);
+  expect(wonCarLoginPath("/buyers/won-cars/42")).toBeNull();
+  expect(wonCarLandingPath(new URLSearchParams("won=42"))).toBeNull();
 });
