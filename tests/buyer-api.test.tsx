@@ -43,11 +43,13 @@ test('private review list, bid, pass and photos use buyer auth and no-store', as
   await buyerApi.respondToReview(12, bid);
   await buyerApi.respondToReview(13, { response: 'pass' });
   await buyerApi.reviewPhoto(12, 8, signal);
+  await buyerApi.markReviewViewed(12);
 
   const requests = fetcher.mock.calls;
   expect(requests.map(([url]) => new URL(url, 'https://junkerz.com').pathname)).toEqual([
     '/api/buyers/review-rounds', '/api/buyers/review-rounds/12/response',
     '/api/buyers/review-rounds/13/response', '/api/buyers/review-rounds/12/photos/8',
+    '/api/buyers/review-rounds/12/viewed',
   ]);
   for (const [, init] of requests) {
     expect(init.headers).toMatchObject({ Authorization: 'Bearer fixture-buyer' });
@@ -55,5 +57,6 @@ test('private review list, bid, pass and photos use buyer auth and no-store', as
   }
   expect(JSON.parse(String(requests[1][1].body))).toEqual(bid);
   expect(JSON.parse(String(requests[2][1].body))).toEqual({ response: 'pass' });
+  expect(requests[4][1].method).toBe("POST");
   expect(requests[3][1]).toMatchObject({ signal, referrerPolicy: 'no-referrer' });
 });

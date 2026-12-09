@@ -15,7 +15,7 @@ interface BuyerMe {
   tier?: string;
 }
 
-export default function Dashboard() {
+export default function Dashboard({ searchParams }: { searchParams?: { invite?: string | string[] } }) {
   // English or Español, from the switch at the top of the buyer pages (2026-11-10).
   const [lang] = useBuyerLang();
   const T = buyerText(lang);
@@ -64,7 +64,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      {me.active && <ReviewInvites lang={lang} />}
+      {me.active && <ReviewInvites lang={lang} target={searchParams?.invite} />}
 
       <section className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
         <Card label={t.balance} value={`$${(me.balance_cents / 100).toFixed(2)}`} />
