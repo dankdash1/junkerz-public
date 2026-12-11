@@ -128,8 +128,8 @@ function ResultContent() {
 
   if (checkingBuyers) {
     const checkingCopy = es
-      ? "Estamos consultando con nuestros compradores para conseguirle la mejor oferta. Le enviaremos un mensaje de texto en aproximadamente 2 horas."
-      : "We're checking with our buyers to get you the best offer. We'll text you within about 2 hours.";
+      ? "Estamos viendo si podemos conseguirle más. Le contactaremos en aproximadamente 2 horas."
+      : "We're checking to see if we can get you more. We'll reach back out within about 2 hours.";
     return (
       <div className="mx-auto max-w-lg px-5 pb-16 pt-10" data-testid="checking-buyers">
         <div className="rounded-2xl border border-zinc-200 bg-white p-7 text-center shadow-[0_20px_60px_-20px_rgba(16,24,28,.2)]">
