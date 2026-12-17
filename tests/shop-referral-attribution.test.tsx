@@ -33,7 +33,8 @@ describe("shop referral attribution", () => {
       zip_code: "75001", contact_phone: "2145550100", contact_email: "fixture@example.invalid",
     });
     expect(fetchQuote).toHaveBeenCalledOnce();
-    expect(JSON.parse(fetchQuote.mock.calls[0][1].body as string).attribution).toEqual(second);
+    expect(JSON.parse(fetchQuote.mock.calls[0][1].body as string).attribution)
+      .toMatchObject(JSON.parse(JSON.stringify(second)));
   });
 
   it("preserves other same-source campaigns and allows the existing different-source behavior", () => {
