@@ -24,7 +24,7 @@ export type Attribution = {
 
 /** What a quote sends: the credited touch, plus the first and latest touches kept apart. */
 export type QuoteAttribution = Attribution & { first_touch?: Attribution; latest_touch?: Attribution };
-type Touches = { first?: Attribution; latest?: Attribution };
+type Touches = { first?: Attribution; latest?: Attribution; counted?: string[] };
 
 const KEY = "junkerz_attribution";
 const TOUCHES_KEY = "junkerz_touches";
@@ -130,40 +130,60 @@ function isExplicitTouch(q: URLSearchParams): boolean {
 const sameTouch = (a: Attribution, b: Attribution) =>
   (["source", "medium", "campaign", "term", "content", "click_id"] as const).every((k) => a[k] === b[k]);
 
-/** Back and forward show an old address again. That is not another ad click. */
-function cameByHistory(): boolean {
+/** How this document was opened: a click, a reload, or Back and Forward. */
+function openedBy(): string | undefined {
   const entry = performance.getEntriesByType?.("navigation")?.[0] as PerformanceNavigationTiming | undefined;
-  return entry?.type === "back_forward";
+  return entry?.type;
 }
 
 const isTouch = (t: unknown): t is Attribution =>
   typeof t === "object" && t !== null && typeof (t as Attribution).source === "string";
 
-// The address this document already counted, so a page restored by Back, or a
-// second read on the same page, never counts it again.
-let countedSearch: string | null = null;
+// Addresses this document already counted, so a page restored by Back, or a
+// second read on the same page, never counts one again.
+const countedHere = new Set<string>();
 
-/** Record this page in the tab's first and latest touches. */
-function recordTouch(credited: Attribution | null): Touches {
+/** Is this address a new ad click? Back, Forward and a reload show an old one again.
+ *  A reload still counts when the address was left before it was ever recorded. */
+function isNewClick(address: string, counted: string[]): boolean {
+  if (countedHere.has(address)) return false;
+  const how = openedBy();
+  return how !== "back_forward" && !(how === "reload" && counted.includes(address));
+}
+
+function readCredited(): Attribution | null {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(KEY) || "null");
+    return isTouch(saved) ? saved : null;
+  } catch { return null; }
+}
+
+/** Record this page in the tab's first and latest touches. `earlier` is the touch
+ *  credited before this page was read, or this page's own on a first visit. */
+function recordTouch(earlier: Attribution | null): Touches {
   const q = new URLSearchParams(window.location.search);
   const explicit = isExplicitTouch(q);
   let touches: Touches | null = null;
   try {
     const raw = JSON.parse(sessionStorage.getItem(TOUCHES_KEY) || "null");
-    if (isTouch(raw?.first)) touches = { first: raw.first, latest: isTouch(raw.latest) ? raw.latest : undefined };
+    if (isTouch(raw?.first)) {
+      touches = { first: raw.first, latest: isTouch(raw.latest) ? raw.latest : undefined,
+        counted: Array.isArray(raw.counted) ? raw.counted : [] };
+    }
   } catch { /* unreadable or blocked: start from this page */ }
 
   const here = window.location.search;
   if (!touches) {
     // A tab opened before this shipped holds only the credited touch; it is the
     // earliest one known. On a first page it is this page's own touch.
-    touches = { first: credited ?? detect(q, targetsShopCampaign(q) && !explicit) };
+    touches = { first: earlier ?? detect(q, targetsShopCampaign(q) && !explicit) };
     if (explicit) touches.latest = detect(q, false);
-  } else if (explicit && here !== countedSearch && !cameByHistory()) {
+  } else if (explicit && isNewClick(here, touches.counted ?? [])) {
     const fresh = detect(q, false);
     if (!touches.latest || !sameTouch(touches.latest, fresh)) touches.latest = fresh;
   }
-  countedSearch = here;
+  countedHere.add(here);
+  if (explicit) touches.counted = [...(touches.counted ?? []).filter((a) => a !== here), here].slice(-20);
   try { sessionStorage.setItem(TOUCHES_KEY, JSON.stringify(touches)); } catch { /* blocked or full */ }
   return touches;
 }
@@ -176,9 +196,10 @@ export function getAttribution(): Attribution | null {
 /** What the quote form sends. */
 export function getQuoteAttribution(withTouches = true): QuoteAttribution | null {
   if (typeof window === "undefined") return null;
+  const before = readCredited();
   const credited = creditedAttribution();
   let touches: Touches = {};
-  try { touches = recordTouch(credited); } catch { /* never break the quote */ }
+  try { touches = recordTouch(before ?? credited); } catch { /* never break the quote */ }
   if (!credited || !withTouches) return credited;
   return { ...credited, first_touch: touches.first, latest_touch: touches.latest };
 }

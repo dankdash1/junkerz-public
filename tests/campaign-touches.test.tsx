@@ -53,6 +53,7 @@ describe("first and latest campaign touches", () => {
     const b = await load(ad("hook-b-en"));
     expect(await load(ad("hook-b-en"), "", "reload")).toEqual(b);
     expect(await load(ad("hook-a-en"), "", "back_forward")).toEqual(b);
+    expect(await load(ad("hook-a-en"), "", "reload")).toEqual(b);
     window.history.replaceState(null, "", ad("hook-a-en"));
     navigation("navigate");
     expect(restored.getQuoteAttribution()).toEqual(b);
@@ -86,7 +87,19 @@ describe("first and latest campaign touches", () => {
 
   it("starts from the credited touch in a tab opened before this shipped", async () => {
     sessionStorage.setItem("junkerz_attribution", JSON.stringify({ source: "google", medium: "cpc", click_id: "old" }));
-    expect(await load(ad("hook-b-en"))).toMatchObject({ first_touch: { source: "facebook" }, latest_touch: { content: "hook-b-en" } });
+    expect(await load(ad("hook-b-en"))).toMatchObject({ source: "facebook",
+      first_touch: { source: "google", click_id: "old" }, latest_touch: { content: "hook-b-en" } });
+  });
+
+  it("counts a reload of an ad that was never recorded", async () => {
+    await load(ad("hook-a-en"));
+    expect((await load(ad("hook-b-en"), "", "reload")).latest_touch).toMatchObject({ content: "hook-b-en" });
+  });
+
+  it("does not count an earlier ad again when the same page moves back to it", async () => {
+    await load(ad("hook-a-en"));
+    const b = move(ad("hook-b-en"));
+    expect(move(ad("hook-a-en"))).toEqual(b);
   });
 
   it("survives damaged or blocked storage", async () => {
