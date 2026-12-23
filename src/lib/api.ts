@@ -1,5 +1,5 @@
 import { API_BASE } from "@/lib/api-base";
-import { getAttribution } from "@/lib/attribution";
+import { getQuoteAttribution } from "@/lib/attribution";
 const BASE = API_BASE;
 
 export async function submitQuote(payload: {
@@ -29,7 +29,7 @@ export async function submitQuote(payload: {
 }) {
   // Attach where this seller came from, so the offer row can say
   // whether the car arrived from Google, Bing, Facebook or direct.
-  const attribution = getAttribution() || undefined;
+  const attribution = getQuoteAttribution() || undefined;
   const r = await fetch(`${BASE}/api/public/junkerz/quote`, {
     method: "POST",
     headers: {"Content-Type": "application/json"},
